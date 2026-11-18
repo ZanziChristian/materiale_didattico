@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>else if in C: la scatola nella scatola</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout: due colonne. A sinistra passo, spiegazione, codice e output; a destra il palco con le scatole. */
+  --verde: #1f7a4d;
+  --verde-chiaro: #e2f1e8;
+  --ocra: #c8961e;
+  --ocra-chiaro: #f8eed4;
+  --carta: #f4f5f1;
+  --bianco: #ffffff;
+  --inchiostro: #1c2520;
+  --grigio: #5b665f;
+  --linea: #d3d9d2;
+  --rosso: #b23c2a;
+  --rosso-chiaro: #f8e3df;
+  --f-display: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
+  --f-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  --fs-code: clamp(13px, 1.05vw, 18px);
+  --lh-code: 1.5em;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+code, .code, .frag, .card, .chip, .kw, .tag, .token, .console, .boxhead, .pack .lab, h1 code, .prove .btn {
+  font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0;
+}
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--carta);
+  color: var(--inchiostro);
+  font-family: var(--f-body);
+  font-size: clamp(15px, 1.05vw, 19px);
+  line-height: 1.5;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+/* ---------- testata ---------- */
+header {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 12px clamp(16px, 2vw, 32px);
+  background: var(--bianco);
+  border-bottom: 3px solid var(--verde);
+}
+.titolo { display: flex; flex-direction: column; gap: 2px; }
+.corso { font-size: 0.78em; letter-spacing: 0.06em; text-transform: uppercase; color: var(--verde); font-weight: 600; }
+h1 { margin: 0; font-family: var(--f-display); font-weight: 700; font-size: clamp(20px, 1.9vw, 32px); line-height: 1.15; text-wrap: balance; }
+h1 code { font-family: var(--f-mono); color: var(--verde); font-size: 0.92em; }
+.nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dots { display: flex; gap: 6px; }
+.dot {
+  width: 2.1em; height: 2.1em; border-radius: 50%;
+  border: 2px solid var(--verde); background: var(--bianco); color: var(--verde);
+  font: 600 0.85em var(--f-body); cursor: pointer;
+}
+.dot[aria-current="step"] { background: var(--verde); color: var(--bianco); }
+.dot.fatto { background: var(--verde-chiaro); }
+.btn {
+  border: 2px solid var(--verde); background: var(--bianco); color: var(--verde);
+  font: 600 0.9em var(--f-body); padding: 0.45em 0.95em; border-radius: 8px; cursor: pointer;
+}
+.btn.pieno { background: var(--verde); color: var(--bianco); }
+.btn:disabled { opacity: 0.35; cursor: default; }
+.btn:hover:not(:disabled), .dot:hover { filter: brightness(0.95); }
+button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 2px; }
+
+/* ---------- corpo ---------- */
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: clamp(16px, 1.8vw, 28px);
+  padding: clamp(14px, 1.6vw, 24px) clamp(16px, 2vw, 32px);
+  min-height: 0;
+}
+.sinistra { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: auto; padding-right: 4px; }
+.destra { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+
+.passo-n { font-size: 0.8em; font-weight: 600; color: var(--ocra); letter-spacing: 0.05em; text-transform: uppercase; }
+h2 { margin: 0.1em 0 0.35em; font-family: var(--f-display); font-size: clamp(20px, 1.7vw, 30px); line-height: 1.2; color: var(--verde); text-wrap: balance; }
+.testo p { margin: 0 0 0.55em; max-width: 62ch; }
+.testo code, .didascalia code, .chiave code { font-family: var(--f-mono); font-size: 0.92em; background: var(--verde-chiaro); padding: 0 0.25em; border-radius: 4px; }
+.chiave {
+  border-left: 5px solid var(--ocra); background: var(--ocra-chiaro);
+  padding: 0.6em 0.9em; border-radius: 0 8px 8px 0; margin: 0.4em 0 0.6em; max-width: 62ch;
+}
+.chiave strong { color: #7a5a0e; }
+.prove { display: flex; gap: 8px; flex-wrap: wrap; margin: 0.3em 0 0.2em; }
+.prove .btn { font-family: var(--f-mono); }
+.prove .btn[aria-pressed="true"] { background: var(--verde); color: var(--bianco); }
+
+/* ---------- codice ---------- */
+.codecard { background: var(--bianco); border: 1px solid var(--linea); border-radius: 10px; overflow: hidden; flex: none; }
+.codehead {
+  display: flex; justify-content: space-between; align-items: center;
+  font: 600 0.78em var(--f-body); color: var(--grigio);
+  padding: 6px 12px; border-bottom: 1px solid var(--linea); background: #fafbf8;
+}
+.code {
+  position: relative; font-family: var(--f-mono); font-size: var(--fs-code); line-height: var(--lh-code);
+  height: calc(9 * var(--lh-code) + 1.6em); overflow-x: auto; overflow-y: hidden;
+}
+.frag {
+  position: absolute; white-space: pre; padding: 0 1px; border-radius: 4px;
+  top: 0; left: 0; height: var(--lh-code);
+  transition: top 0.8s cubic-bezier(.5,0,.2,1), left 0.8s cubic-bezier(.5,0,.2,1), opacity 0.5s, background-color 0.4s, color 0.4s, box-shadow 0.4s;
+}
+.frag.hidden { opacity: 0; animation: none; }
+.frag.pack { background: var(--ocra-chiaro); box-shadow: 0 0 0 2px var(--ocra); }
+.frag.inner { background: var(--verde-chiaro); }
+.frag.del { background: var(--rosso-chiaro); color: var(--rosso); text-decoration: line-through; text-decoration-thickness: 2px; animation: pulsa 0.9s ease-in-out infinite; }
+.frag.move { background: var(--verde-chiaro); box-shadow: 0 0 0 2px var(--verde); }
+.frag.join { background: var(--ocra-chiaro); box-shadow: 0 0 0 2px var(--ocra); }
+.frag.del .tk, .frag.del .tf, .frag.del .ts { color: var(--rosso); }
+@keyframes pulsa { 50% { opacity: 0.45; } }
+.tk { color: var(--verde); font-weight: 700; }
+.tf { color: #2b5c8a; }
+.ts { color: #8a5a00; }
+.tn { color: #8a3b8f; }
+.tc { color: var(--grigio); font-style: italic; }
+.rowbar {
+  position: absolute; left: 0; right: 0; height: var(--lh-code);
+  background: var(--ocra-chiaro); border-left: 5px solid var(--ocra);
+  transition: top 0.45s, opacity 0.3s, background-color 0.3s; opacity: 0;
+}
+.rowbar.on { opacity: 1; }
+.rowbar.ok { background: var(--verde-chiaro); border-left-color: var(--verde); }
+.rowbar.no { background: var(--rosso-chiaro); border-left-color: var(--rosso); }
+
+/* ---------- output ---------- */
+.console {
+  background: #17211b; color: #e9efe9; border-radius: 10px; padding: 10px 14px;
+  font-family: var(--f-mono); font-size: calc(var(--fs-code) * 0.92); min-height: 6.2em; flex: none;
+}
+.console .cl { color: #8fa596; font-size: 0.75em; font-family: var(--f-body); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+.console .say { color: #a9c7b4; }
+.console .out { color: #ffffff; font-weight: 700; }
+.console .out.bad { color: #ff9d8c; }
+.console .esito { margin-top: 4px; font-family: var(--f-body); }
+.console .esito.bad { color: #ffb3a6; }
+.console .esito.good { color: #9fe0b8; }
+[hidden] { display: none !important; }
+
+/* ---------- palco con le scatole ---------- */
+.stagewrap {
+  position: relative; flex: 1; min-height: 300px;
+  background: var(--bianco); border: 1px solid var(--linea); border-radius: 12px; overflow: hidden;
+}
+.stage { position: absolute; left: 0; top: 0; width: 600px; height: 540px; transform-origin: 0 0; }
+.el {
+  position: absolute; display: flex; align-items: center;
+  transition: left 0.85s cubic-bezier(.5,0,.2,1), top 0.85s cubic-bezier(.5,0,.2,1), width 0.85s cubic-bezier(.5,0,.2,1), height 0.85s cubic-bezier(.5,0,.2,1), opacity 0.55s, background-color 0.4s, border-color 0.4s, box-shadow 0.4s, transform 0.4s;
+}
+.el.hidden { opacity: 0; pointer-events: none; animation: none; }
+.box {
+  border: 3px solid var(--verde); border-radius: 14px; background: #fbfdfb;
+  align-items: flex-start; padding: 8px 14px; box-shadow: 0 2px 0 rgba(31,122,77,0.12);
+}
+.box .boxhead { font: 700 20px var(--f-mono); color: var(--verde); }
+.comp {
+  border: 2px dashed #9fbfac; border-radius: 10px; background: rgba(226,241,232,0.45);
+}
+.comp .lab {
+  position: absolute; top: 3px; right: 10px; font: 600 12px var(--f-body); color: var(--grigio);
+  text-transform: uppercase; letter-spacing: 0.05em;
+}
+.comp.dead { background: repeating-linear-gradient(135deg, #eef0ec 0 8px, #e2e5e0 8px 16px); border-color: #a9b0aa; }
+.pack {
+  border: 3px dashed var(--ocra); border-radius: 12px; background: rgba(248,238,212,0.55);
+}
+.pack .lab {
+  position: absolute; top: -13px; left: 14px; background: var(--ocra); color: var(--bianco);
+  font: 700 13px var(--f-mono); padding: 1px 8px; border-radius: 6px; white-space: nowrap;
+}
+.pack.del { border-color: var(--rosso); background: rgba(248,227,223,0.7); animation: pulsa 0.9s ease-in-out infinite; }
+.pack.del .lab { background: var(--rosso); }
+.card {
+  background: var(--bianco); border: 2px solid var(--inchiostro); border-radius: 8px;
+  font: 600 16px var(--f-mono); padding: 0 12px; white-space: nowrap; box-shadow: 3px 3px 0 rgba(28,37,32,0.18);
+}
+.card.lit { background: var(--ocra-chiaro); border-color: var(--ocra); }
+.card.bad { background: var(--rosso-chiaro); border-color: var(--rosso); }
+.chip {
+  justify-content: center; background: var(--verde-chiaro); border: 2px solid var(--verde); border-radius: 999px;
+  font: 700 16px var(--f-mono); color: var(--inchiostro); white-space: nowrap;
+}
+.chip.ok { background: #bfe5cd; box-shadow: 0 0 0 4px rgba(31,122,77,0.25); }
+.chip.no { background: var(--rosso-chiaro); border-color: var(--rosso); box-shadow: 0 0 0 4px rgba(178,60,42,0.2); }
+.kw { justify-content: center; font: 700 20px var(--f-mono); color: var(--verde); border-radius: 6px; }
+.tag {
+  justify-content: center; font: 700 17px var(--f-mono); color: var(--bianco); background: var(--verde);
+  border-radius: 6px;
+}
+.tag.move, .kw.move { box-shadow: 0 0 0 4px var(--ocra); }
+.tag.join { background: var(--ocra); }
+.kw.join { background: var(--ocra); color: var(--bianco); }
+.warn {
+  justify-content: center; text-align: center; font: 600 14px var(--f-body); color: var(--rosso);
+  background: var(--rosso-chiaro); border: 2px solid var(--rosso); border-radius: 8px; padding: 0 10px;
+}
+.token {
+  justify-content: center; background: var(--ocra); color: var(--bianco); border-radius: 999px;
+  font: 700 15px var(--f-mono); box-shadow: 0 3px 8px rgba(0,0,0,0.25); white-space: nowrap;
+}
+.didascalia {
+  min-height: 3.2em; font-size: 1em; padding: 0.5em 0.9em; border-left: 5px solid var(--verde);
+  background: var(--bianco); border-radius: 0 8px 8px 0; transition: opacity 0.3s;
+}
+.didascalia.fade { opacity: 0.2; }
+
+footer {
+  display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 6px clamp(16px, 2vw, 32px) 10px; font-size: 0.78em; color: var(--grigio);
+}
+kbd { font-family: var(--f-mono); border: 1px solid var(--linea); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--bianco); }
+
+@media (max-width: 900px) {
+  body { display: block; }
+  main { grid-template-columns: minmax(0, 1fr); }
+  .sinistra { overflow: visible; }
+  .stagewrap { flex: none; aspect-ratio: 600 / 540; min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .frag, .el, .rowbar { transition: none !important; }
+  .frag.del, .pack.del { animation: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="titolo">
+    <span class="corso">ITS T. Buzzi – Informatica – Classe 3ª</span>
+    <h1><code>else if</code> in C: la scatola nella scatola</h1>
+  </div>
+  <nav class="nav" aria-label="Passi della spiegazione">
+    <button class="btn" id="prev" type="button">← Indietro</button>
+    <div class="dots" id="dots"></div>
+    <button class="btn pieno" id="next" type="button">Avanti →</button>
+    <button class="btn" id="replay" type="button">↻ Rivedi</button>
+  </nav>
+</header>
+
+<main>
+  <section class="sinistra" aria-live="polite">
+    <div class="testo">
+      <div class="passo-n" id="passoN">Passo 1 di 6</div>
+      <h2 id="titoloPasso">Una regola che conosci già</h2>
+      <div id="spiegazione"></div>
+    </div>
+    <div class="codecard">
+      <div class="codehead"><span>voto.c</span><span id="codeNote">codice C</span></div>
+      <div class="code" id="code"><div class="rowbar" id="rowbar"></div></div>
+    </div>
+  </section>
+
+  <section class="destra">
+    <div class="stagewrap" id="stagewrap" role="img" aria-label="Analogia delle scatole: ogni if … else è una scatola con due scomparti">
+      <div class="stage" id="stage"></div>
+    </div>
+    <div class="console" id="console" hidden>
+      <div class="cl">Esecuzione</div>
+      <div id="consoleBody"></div>
+    </div>
+    <p class="didascalia" id="didascalia"></p>
+  </section>
+</main>
+
+<footer>
+  <span>Usa <kbd>←</kbd> <kbd>→</kbd> per cambiare passo, <kbd>R</kbd> per rivedere l'animazione.</span>
+  <span>Il codice è lo stesso in ogni versione: cambia solo il modo di scriverlo.</span>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const PHASE_MS = 1700;
+
+  /* ================= evidenziazione del codice ================= */
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function hl(t) {
+    const re = /(\/\*.*?\*\/)|("(?:[^"\\]|\\.)*")|\b(if|else|int|return)\b|\b(printf)\b|\b(\d+)\b/g;
+    let out = "", last = 0, m;
+    while ((m = re.exec(t))) {
+      out += esc(t.slice(last, m.index));
+      const cls = m[1] ? "tc" : m[2] ? "ts" : m[3] ? "tk" : m[4] ? "tf" : "tn";
+      out += '<span class="' + cls + '">' + esc(m[0]) + "</span>";
+      last = re.lastIndex;
+    }
+    return out + esc(t.slice(last));
+  }
+
+  /* ================= frammenti di codice =================
+     Ogni frammento ha una chiave: se la chiave resta, il frammento si sposta;
+     se sparisce, svanisce. Così si vede l'if che "sale" accanto all'else. */
+  const F = (k, row, col, text) => ({ k, row, col, text });
+  const INNER = ["B1", "B1b", "P2", "B2c", "E2", "E2b", "P3", "B3c"];
+
+  function marks(list, m) {
+    return list.map(f => Object.assign({}, f, { cls: (m && m[f.k]) || "" }));
+  }
+  function groupMark(keys, cls, extra) {
+    const m = Object.assign({}, extra || {});
+    keys.forEach(k => { if (!m[k]) m[k] = cls; });
+    return m;
+  }
+
+  const CODE_S1A = [
+    F("s1c1", 0, 0, "/* una sola istruzione: graffe facoltative */"),
+    F("s1i1", 1, 0, "if (voto >= 6)"),
+    F("s1p1", 2, 4, 'printf("Promosso\\n");')
+  ];
+  const CODE_S1B = CODE_S1A.concat([
+    F("s1c2", 4, 0, "/* piu' istruzioni: servono le graffe */"),
+    F("s1i2", 5, 0, "if (voto >= 6)"),
+    F("s1ob", 6, 0, "{"),
+    F("s1p2", 7, 4, 'printf("Promosso\\n");'),
+    F("s1p3", 8, 4, "promossi++;"),
+    F("s1cb", 9, 0, "}")
+  ]);
+
+  /* Graffe sempre a capo (stile usato in classe) */
+  function nested(m) {
+    return marks([
+      F("A1", 0, 0, "if (voto < 6)"),
+      F("A1b", 1, 0, "{"),
+      F("P1", 2, 4, 'printf("Insufficiente\\n");'),
+      F("C1", 3, 0, "}"),
+      F("E1", 4, 0, "else"),
+      F("E1b", 5, 0, "{"),
+      F("B1", 6, 4, "if (voto < 8)"),
+      F("B1b", 7, 4, "{"),
+      F("P2", 8, 8, 'printf("Sufficiente\\n");'),
+      F("B2c", 9, 4, "}"),
+      F("E2", 10, 4, "else"),
+      F("E2b", 11, 4, "{"),
+      F("P3", 12, 8, 'printf("Buono\\n");'),
+      F("B3c", 13, 4, "}"),
+      F("C2", 14, 0, "}")
+    ], m);
+  }
+  function senzaPacco(m) {
+    return marks([
+      F("A1", 0, 0, "if (voto < 6)"),
+      F("A1b", 1, 0, "{"),
+      F("P1", 2, 4, 'printf("Insufficiente\\n");'),
+      F("C1", 3, 0, "}"),
+      F("E1", 4, 0, "else"),
+      F("B1", 5, 4, "if (voto < 8)"),
+      F("B1b", 6, 4, "{"),
+      F("P2", 7, 8, 'printf("Sufficiente\\n");'),
+      F("B2c", 8, 4, "}"),
+      F("E2", 9, 4, "else"),
+      F("E2b", 10, 4, "{"),
+      F("P3", 11, 8, 'printf("Buono\\n");'),
+      F("B3c", 12, 4, "}")
+    ], m);
+  }
+  function elseIf(m) {
+    return marks([
+      F("A1", 0, 0, "if (voto < 6)"),
+      F("A1b", 1, 0, "{"),
+      F("P1", 2, 4, 'printf("Insufficiente\\n");'),
+      F("C1", 3, 0, "}"),
+      F("E1", 4, 0, "else"), F("B1", 4, 5, "if (voto < 8)"),
+      F("B1b", 5, 0, "{"),
+      F("P2", 6, 4, 'printf("Sufficiente\\n");'),
+      F("B2c", 7, 0, "}"),
+      F("E2", 8, 0, "else"),
+      F("E2b", 9, 0, "{"),
+      F("P3", 10, 4, 'printf("Buono\\n");'),
+      F("B3c", 11, 0, "}")
+    ], m);
+  }
+  function scambiato(m) {
+    return marks([
+      F("B1", 0, 0, "if (voto < 8)"),
+      F("A1b", 1, 0, "{"),
+      F("P2", 2, 4, 'printf("Sufficiente\\n");'),
+      F("C1", 3, 0, "}"),
+      F("E1", 4, 0, "else"), F("A1", 4, 5, "if (voto < 6)"),
+      F("B1b", 5, 0, "{"),
+      F("P1", 6, 4, 'printf("Insufficiente\\n");'),
+      F("B2c", 7, 0, "}"),
+      F("E2", 8, 0, "else"),
+      F("E2b", 9, 0, "{"),
+      F("P3", 10, 4, 'printf("Buono\\n");'),
+      F("B3c", 11, 0, "}")
+    ], m);
+  }
+
+  /* ================= elementi del palco ================= */
+  const ELEMENTS = {
+    // passo 1
+    d1box: { type: "box", text: "if (voto >= 6)", z: 1 },
+    d1slot: { type: "comp", text: "un posto", z: 2 },
+    d1card: { type: "card", text: 'printf("Promosso")', z: 6 },
+    d2box: { type: "box", text: "if (voto >= 6)", z: 1 },
+    d2slot: { type: "comp", text: "un posto", z: 2 },
+    d2pack: { type: "pack", text: "{ } = un pacco solo", z: 3 },
+    d2a: { type: "card", text: 'printf("Promosso")', z: 6 },
+    d2b: { type: "card", text: "promossi++", z: 6 },
+    // scatole principali
+    oBox: { type: "box", text: "", z: 1 },
+    hA: { type: "kw", text: "if", z: 7 },
+    cA: { type: "chip", text: "voto < 6", z: 7 },
+    oTrue: { type: "comp", text: "se vera", z: 2 },
+    k1: { type: "card", text: 'printf("Insufficiente")', z: 6 },
+    oElse: { type: "tag", text: "else", z: 8 },
+    oFalse: { type: "comp", text: "se falsa", z: 2 },
+    pk: { type: "pack", text: "{ }", z: 3 },
+    iBox: { type: "box", text: "", z: 4 },
+    hB: { type: "kw", text: "if", z: 7 },
+    cB: { type: "chip", text: "voto < 8", z: 7 },
+    iTrue: { type: "comp", text: "se vera", z: 5 },
+    k2: { type: "card", text: 'printf("Sufficiente")', z: 6 },
+    iElse: { type: "tag", text: "else", z: 7 },
+    iFalse: { type: "comp", text: "se falsa", z: 5 },
+    k3: { type: "card", text: 'printf("Buono")', z: 6 },
+    dead: { type: "warn", text: "Questo scomparto non viene mai usato: se voto < 6, allora è anche < 8", z: 8 },
+    tok: { type: "token", text: "voto = 4", z: 9 }
+  };
+
+  /* posizioni [x, y, larghezza, altezza, classe] sul palco 600 × 540 */
+  const BASE = {
+    oBox: [20, 20, 560, 500], hA: [34, 28, 34, 32], cA: [70, 28, 130, 32],
+    oTrue: [40, 72, 520, 86], k1: [60, 96, 320, 42],
+    oElse: [40, 170, 72, 30],
+    oFalse: [40, 208, 520, 296], pk: [56, 228, 488, 260],
+    iBox: [72, 246, 456, 226], hB: [86, 254, 34, 32], cB: [122, 254, 130, 32],
+    iTrue: [90, 298, 420, 72], k2: [108, 318, 300, 40],
+    iElse: [90, 380, 72, 28],
+    iFalse: [90, 414, 420, 50], k3: [108, 420, 300, 38]
+  };
+  const ELSEIF = {
+    oBox: [20, 20, 560, 500], hA: [34, 28, 34, 32], cA: [70, 28, 130, 32],
+    oTrue: [40, 72, 520, 86], k1: [60, 96, 320, 42],
+    iBox: [40, 172, 520, 300],
+    oElse: [54, 182, 64, 32, "join"], hB: [122, 182, 34, 32, "join"], cB: [162, 182, 130, 32],
+    iTrue: [60, 228, 480, 84], k2: [80, 252, 300, 40],
+    iElse: [60, 322, 72, 28],
+    iFalse: [60, 360, 480, 92], k3: [80, 386, 300, 40]
+  };
+  const ELSEIF_PLAIN = Object.assign({}, ELSEIF, { oElse: [54, 182, 64, 32], hB: [122, 182, 34, 32] });
+  const SCAMBIO = Object.assign({}, ELSEIF_PLAIN, {
+    cB: [70, 28, 130, 32], cA: [162, 182, 130, 32],
+    k2: [60, 96, 320, 42], k1: [80, 252, 320, 40]
+  });
+  const TOK = {
+    start: [440, 27, 124, 34], cA: [212, 27, 124, 34], oTrue: [400, 100, 124, 34],
+    cB: [304, 181, 124, 34], iTrue: [400, 255, 124, 34], iFalse: [400, 389, 124, 34]
+  };
+  const pick = (obj, keys) => { const o = {}; keys.forEach(k => { o[k] = obj[k]; }); return o; };
+  const mod = (obj, changes) => {
+    const o = Object.assign({}, obj);
+    Object.keys(changes).forEach(k => { o[k] = changes[k]; });
+    return o;
+  };
+  const withCls = (pos, cls) => pos.slice(0, 4).concat([cls]);
+
+  /* ================= i passi ================= */
+  const STEPS = [
+    {
+      titolo: "Una regola che conosci già",
+      html:
+        "<p>Dopo <code>if (…)</code> il C vuole <strong>una sola istruzione</strong>. Lo stesso vale dopo <code>else</code>.</p>" +
+        "<p>Se le istruzioni sono più di una, le chiudiamo tra graffe <code>{ }</code>. Le graffe fanno un <strong>pacco</strong>: tante istruzioni diventano una sola.</p>",
+      note: "regola delle graffe",
+      phases: [
+        { code: marks(CODE_S1A), scene: { d1box: [30, 22, 540, 168], d1slot: [55, 72, 490, 98], d1card: [80, 100, 300, 42] },
+          cap: "Ogni scatola <code>if</code> ha <strong>un posto solo</strong>. Una istruzione ci entra senza problemi." },
+        { code: marks(CODE_S1B), scene: { d1box: [30, 22, 540, 168], d1slot: [55, 72, 490, 98], d1card: [80, 100, 300, 42],
+            d2box: [30, 214, 540, 306], d2slot: [55, 264, 490, 232], d2a: [80, 300, 230, 42], d2b: [345, 400, 180, 42] },
+          cap: "Due istruzioni non entrano in un posto solo…" },
+        { code: marks(CODE_S1B, { s1ob: "pack", s1cb: "pack" }),
+          scene: { d1box: [30, 22, 540, 168], d1slot: [55, 72, 490, 98], d1card: [80, 100, 300, 42],
+            d2box: [30, 214, 540, 306], d2slot: [55, 264, 490, 232], d2pack: [78, 296, 340, 178], d2a: [98, 326, 290, 42], d2b: [98, 392, 290, 42] },
+          cap: "…ma chiuse nel pacco <code>{ }</code> diventano <strong>una sola istruzione</strong>. Ora entrano." }
+      ]
+    },
+    {
+      titolo: "Tre casi: una scatola dentro l'altra",
+      html:
+        "<p><strong>Problema:</strong> dato un voto, stampa <em>Insufficiente</em> (meno di 6), <em>Sufficiente</em> (6 o 7) oppure <em>Buono</em> (8 o più).</p>" +
+        "<p>Con un solo <code>if … else</code> abbiamo due strade, ma ci servono tre casi. Allora nell'<code>else</code> mettiamo un'altra scelta.</p>" +
+        "<div class=\"chiave\">Un intero <code>if … else</code> è <strong>una sola istruzione</strong>: è una scatola che può stare dentro un'altra scatola.</div>",
+      note: "if … else uno dentro l'altro",
+      phases: [
+        { code: nested(), scene: pick(BASE, ["oBox", "hA", "cA", "oTrue", "k1", "oElse", "oFalse"]),
+          cap: "La scatola <code>if … else</code> ha due scomparti: uno per quando la condizione è vera, uno per quando è falsa (<code>else</code>)." },
+        { code: nested(groupMark(INNER, "inner", { E1b: "pack", C2: "pack" })), scene: BASE,
+          cap: "Nello scomparto <code>else</code> mettiamo un'altra scatola <code>if … else</code>, chiusa nel pacco <code>{ }</code>." }
+      ]
+    },
+    {
+      titolo: "Togliamo le graffe dell'else",
+      html:
+        "<p>Guarda cosa c'è dentro l'<code>else</code> esterno: <strong>una sola istruzione</strong>, cioè l'<code>if … else</code> interno.</p>" +
+        "<p>Con una sola istruzione le graffe non servono. Le togliamo: il programma fa <strong>esattamente la stessa cosa</strong>.</p>",
+      note: "stesso programma, senza un pacco",
+      phases: [
+        { code: nested({ E1b: "del", C2: "del" }), scene: mod(BASE, { pk: withCls(BASE.pk, "del") }),
+          cap: "Il pacco <code>{ }</code> contiene una sola scatola…" },
+        { code: senzaPacco(), scene: mod(BASE, { pk: undefined }),
+          cap: "…quindi lo togliamo: la scatola interna entra lo stesso, perché è <strong>una sola istruzione</strong>." }
+      ]
+    },
+    {
+      titolo: "L'if sale accanto all'else",
+      html:
+        "<p>Al compilatore non interessano spazi e “a capo”. Possiamo scrivere l'<code>if</code> sulla <strong>stessa riga</strong> dell'<code>else</code>.</p>" +
+        "<div class=\"chiave\"><code>else if</code> non è un'istruzione nuova del C: sono <strong>due parole</strong>, un <code>else</code> che contiene un <code>if</code>. In questo codice ci sono <strong>2 if</strong>.</div>" +
+        "<p>Tutti lo scrivono così perché, con molti casi, il codice resta allineato invece di andare sempre più a destra.</p>",
+      note: "la forma che userai sempre",
+      phases: [
+        { code: senzaPacco({ B1: "move", E1: "move" }),
+          scene: mod(BASE, { pk: undefined, oElse: withCls(BASE.oElse, "move"), hB: withCls(BASE.hB, "move") }),
+          cap: "L'etichetta <code>else</code> e l'<code>if</code> della scatola interna stanno per avvicinarsi…" },
+        { code: elseIf({ E1: "join", B1: "join" }), scene: ELSEIF,
+          cap: "…e si leggono insieme: <code>else if</code>. Le scatole sono sempre <strong>due</strong>, una dentro l'altra." }
+      ]
+    },
+    {
+      titolo: "Proviamo con un voto",
+      html:
+        "<p>Scegli un voto e segui il gettone. Sotto le scatole vedi cosa stampa il programma. Il C controlla le condizioni <strong>dall'alto in basso</strong>.</p>" +
+        "<p>Si ferma alla <strong>prima condizione vera</strong> ed esegue solo quel ramo. Se nessuna è vera, esegue l'<code>else</code> finale.</p>" +
+        "<div class=\"prove\" role=\"group\" aria-label=\"Scegli il voto\">" +
+        "<button class=\"btn\" type=\"button\" data-voto=\"4\">voto = 4</button>" +
+        "<button class=\"btn\" type=\"button\" data-voto=\"6\">voto = 6</button>" +
+        "<button class=\"btn\" type=\"button\" data-voto=\"9\">voto = 9</button></div>",
+      note: "esecuzione passo per passo",
+      console: true,
+      phases: [
+        { code: elseIf(), scene: ELSEIF_PLAIN,
+          cap: "Il gettone segue lo stesso percorso nel codice (a sinistra) e nelle scatole." }
+      ]
+    },
+    {
+      titolo: "Attenzione all'ordine",
+      html:
+        "<p>Le condizioni si controllano <strong>in ordine</strong>. Se le scambiamo, il programma cambia comportamento.</p>" +
+        "<p>Prova con <code>voto = 4</code>: quale ramo viene eseguito?</p>" +
+        "<div class=\"prove\"><button class=\"btn\" type=\"button\" data-prova=\"4\">Prova con voto = 4</button></div>",
+      note: "condizioni scambiate",
+      console: true,
+      phases: [
+        { code: elseIf(), scene: ELSEIF_PLAIN, cap: "Il programma corretto." },
+        { code: scambiato({ A1: "move", B1: "move", P1: "move", P2: "move" }), scene: SCAMBIO,
+          cap: "Scambiamo le due condizioni, insieme alle loro stampe." },
+        { code: scambiato(), scene: mod(SCAMBIO, { iTrue: withCls(SCAMBIO.iTrue, "dead"), dead: [40, 474, 520, 40] }),
+          cap: "Ora lo scomparto <code>voto &lt; 6</code> non si raggiunge mai: un voto minore di 6 si ferma già alla prima condizione." }
+      ]
+    }
+  ];
+
+  /* tracce di esecuzione: riga del codice, condizione, posizione del gettone, testo */
+  const TRACE = {
+    4: [
+      { row: 0, chip: "cA", ok: true, tok: "cA", say: "4 < 6 → vero" },
+      { row: 2, tok: "oTrue", card: "k1", out: "Insufficiente" },
+      { end: "Gli altri rami non vengono nemmeno controllati.", good: true }
+    ],
+    6: [
+      { row: 0, chip: "cA", ok: false, tok: "cA", say: "6 < 6 → falso: si va nell'else" },
+      { row: 4, chip: "cB", ok: true, tok: "cB", say: "6 < 8 → vero" },
+      { row: 6, tok: "iTrue", card: "k2", out: "Sufficiente" },
+      { end: "Il ramo else finale viene saltato.", good: true }
+    ],
+    9: [
+      { row: 0, chip: "cA", ok: false, tok: "cA", say: "9 < 6 → falso: si va nell'else" },
+      { row: 4, chip: "cB", ok: false, tok: "cB", say: "9 < 8 → falso: si va nell'else" },
+      { row: 8, tok: "iFalse", say: "nessuna condizione vera" },
+      { row: 10, tok: "iFalse", card: "k3", out: "Buono" },
+      { end: "Solo l'else finale è stato eseguito.", good: true }
+    ]
+  };
+  const TRACE_SCAMBIO = [
+    { row: 0, chip: "cB", ok: true, tok: "cA", say: "4 < 8 → vero" },
+    { row: 2, tok: "oTrue", card: "k2", out: "Sufficiente", bad: true },
+    { end: "Sbagliato! 4 è insufficiente, ma il programma si ferma alla prima condizione vera.", good: false }
+  ];
+
+  /* ================= costruzione del DOM ================= */
+  const $ = id => document.getElementById(id);
+  const stage = $("stage"), code = $("code"), rowbar = $("rowbar");
+  const ELS = {}, BASECLS = {}, FRAGS = {};
+
+  Object.keys(ELEMENTS).forEach(id => {
+    const d = ELEMENTS[id];
+    const el = document.createElement("div");
+    BASECLS[id] = "el " + d.type;
+    el.className = BASECLS[id] + " hidden";
+    el.style.zIndex = d.z;
+    if (d.type === "box") {
+      if (d.text) { const h = document.createElement("span"); h.className = "boxhead"; h.textContent = d.text; el.appendChild(h); }
+    } else if (d.type === "comp" || d.type === "pack") {
+      const l = document.createElement("span"); l.className = "lab"; l.textContent = d.text; el.appendChild(l);
+    } else {
+      el.textContent = d.text;
+    }
+    stage.appendChild(el);
+    ELS[id] = el;
+  });
+
+  function place(el, p) {
+    el.style.left = p[0] + "px"; el.style.top = p[1] + "px";
+    el.style.width = p[2] + "px"; el.style.height = p[3] + "px";
+  }
+
+  function applyScene(scene) {
+    Object.keys(ELS).forEach(id => {
+      const el = ELS[id], p = scene[id];
+      if (!p) { el.classList.add("hidden"); return; }
+      if (el.classList.contains("hidden")) {
+        el.style.transition = "none"; place(el, p); void el.offsetWidth; el.style.transition = "";
+      } else {
+        place(el, p);
+      }
+      el.className = BASECLS[id] + (p[4] ? " " + p[4] : "");
+    });
+  }
+
+  function fragPos(el, f) {
+    el.style.top = "calc(0.8em + " + f.row + " * var(--lh-code))";
+    el.style.left = "calc(1.1em + " + f.col + "ch)";
+  }
+  function applyCode(list) {
+    const keep = {};
+    list.forEach(f => {
+      keep[f.k] = true;
+      let el = FRAGS[f.k];
+      if (!el) {
+        el = document.createElement("span");
+        el.className = "frag hidden";
+        el.innerHTML = hl(f.text);
+        code.appendChild(el);
+        FRAGS[f.k] = el;
+      }
+      if (el.classList.contains("hidden")) {
+        el.style.transition = "none"; fragPos(el, f); void el.offsetWidth; el.style.transition = "";
+      } else {
+        fragPos(el, f);
+      }
+      if (el.dataset.text !== f.text) { el.innerHTML = hl(f.text); el.dataset.text = f.text; }
+      el.className = "frag" + (f.cls ? " " + f.cls : "");
+    });
+    Object.keys(FRAGS).forEach(k => { if (!keep[k]) FRAGS[k].classList.add("hidden"); });
+  }
+
+  /* ================= navigazione ================= */
+  const dots = $("dots");
+  STEPS.forEach((s, i) => {
+    const b = document.createElement("button");
+    b.className = "dot"; b.type = "button"; b.textContent = String(i + 1);
+    b.setAttribute("aria-label", "Passo " + (i + 1) + ": " + s.titolo);
+    b.addEventListener("click", () => go(i));
+    dots.appendChild(b);
+  });
+
+  let cur = 0, timers = [];
+  const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+  const later = (fn, ms) => { timers.push(setTimeout(fn, ms)); };
+
+  function setCaption(html) {
+    const c = $("didascalia");
+    c.classList.add("fade");
+    later(() => { c.innerHTML = html; c.classList.remove("fade"); }, reduce ? 0 : 180);
+  }
+  function applyPhase(p) {
+    applyCode(p.code);
+    applyScene(p.scene);
+    setCaption(p.cap);
+  }
+
+  function resetTrace() {
+    rowbar.className = "rowbar";
+    ["cA", "cB"].forEach(id => ELS[id].classList.remove("ok", "no"));
+    ["k1", "k2", "k3"].forEach(id => ELS[id].classList.remove("lit", "bad"));
+    ELS.tok.classList.add("hidden");
+    $("consoleBody").innerHTML = "";
+  }
+
+  function render(i) {
+    const s = STEPS[i];
+    $("passoN").textContent = "Passo " + (i + 1) + " di " + STEPS.length;
+    $("titoloPasso").textContent = s.titolo;
+    $("spiegazione").innerHTML = s.html;
+    $("codeNote").textContent = s.note;
+    let righe = 0;
+    s.phases.forEach(p => p.code.forEach(f => { righe = Math.max(righe, f.row + 1); }));
+    code.style.height = "calc(" + righe + " * var(--lh-code) + 1.6em)";
+    $("console").hidden = !s.console;
+    $("consoleBody").innerHTML = s.console
+      ? '<div class="say">' + (i === 4 ? "Premi un voto per eseguire il programma." : "Premi «Prova con voto = 4».") + "</div>"
+      : "";
+    $("prev").disabled = i === 0;
+    $("next").disabled = i === STEPS.length - 1;
+    Array.from(dots.children).forEach((d, k) => {
+      if (k === i) d.setAttribute("aria-current", "step"); else d.removeAttribute("aria-current");
+      d.classList.toggle("fatto", k < i);
+    });
+    $("spiegazione").querySelectorAll("[data-voto]").forEach(b => {
+      b.addEventListener("click", () => {
+        $("spiegazione").querySelectorAll("[data-voto]").forEach(x => x.setAttribute("aria-pressed", "false"));
+        b.setAttribute("aria-pressed", "true");
+        runTrace(+b.dataset.voto, TRACE[+b.dataset.voto], ELSEIF_PLAIN);
+      });
+    });
+    $("spiegazione").querySelectorAll("[data-prova]").forEach(b => {
+      b.addEventListener("click", () => {
+        const last = s.phases[s.phases.length - 1];
+        applyCode(last.code); applyScene(last.scene);
+        runTrace(4, TRACE_SCAMBIO, last.scene);
+      });
+    });
+  }
+
+  function play(i) {
+    clearTimers();
+    resetTrace();
+    const ph = STEPS[i].phases;
+    if (reduce) { applyPhase(ph[ph.length - 1]); return; }
+    applyPhase(ph[0]);
+    ph.slice(1).forEach((p, j) => later(() => applyPhase(p), (j + 1) * PHASE_MS));
+  }
+
+  function go(i) {
+    if (i < 0 || i >= STEPS.length) return;
+    cur = i;
+    render(i);
+    play(i);
+    try { history.replaceState(null, "", "#passo-" + (i + 1)); } catch (e) { /* il frame può impedirlo */ }
+  }
+
+  /* ================= esecuzione col gettone ================= */
+  function runTrace(voto, events, scene) {
+    clearTimers();
+    resetTrace();
+    const tok = ELS.tok;
+    tok.textContent = "voto = " + voto;
+    tok.style.transition = "none"; place(tok, TOK.start); void tok.offsetWidth; tok.style.transition = "";
+    tok.classList.remove("hidden");
+    const body = $("consoleBody");
+    const add = (cls, txt) => { const d = document.createElement("div"); d.className = cls; d.textContent = txt; body.appendChild(d); };
+    add("say", "// voto = " + voto);
+    const step = reduce ? 0 : 1300;
+    events.forEach((ev, k) => {
+      later(() => {
+        if (ev.end) { add("esito " + (ev.good ? "good" : "bad"), ev.end); rowbar.className = "rowbar"; return; }
+        rowbar.style.top = "calc(0.8em + " + ev.row + " * var(--lh-code))";
+        rowbar.className = "rowbar on" + (ev.chip ? (ev.ok ? " ok" : " no") : "");
+        if (ev.chip) ELS[ev.chip].classList.add(ev.ok ? "ok" : "no");
+        if (ev.tok) place(tok, TOK[ev.tok]);
+        if (ev.card) ELS[ev.card].classList.add(ev.bad ? "bad" : "lit");
+        if (ev.say) add("say", "// " + ev.say);
+        if (ev.out) add("out" + (ev.bad ? " bad" : ""), ev.out);
+      }, 500 + k * step);
+    });
+  }
+
+  /* ================= adattamento del palco ================= */
+  const wrap = $("stagewrap");
+  function fit() {
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    const s = Math.min(w / 600, h / 540);
+    stage.style.transform = "translate(" + (w - 600 * s) / 2 + "px," + (h - 540 * s) / 2 + "px) scale(" + s + ")";
+  }
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(wrap); else window.addEventListener("resize", fit);
+  fit();
+
+  $("prev").addEventListener("click", () => go(cur - 1));
+  $("next").addEventListener("click", () => go(cur + 1));
+  $("replay").addEventListener("click", () => play(cur));
+  document.addEventListener("keydown", e => {
+    if (e.target && /input|textarea/i.test(e.target.tagName)) return;
+    if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); go(cur + 1); }
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); go(cur - 1); }
+    else if (e.key === "r" || e.key === "R") play(cur);
+  });
+
+  function fromHash() {
+    const m = /^#passo-(\d)$/.exec(location.hash || "");
+    return m ? Math.min(STEPS.length, Math.max(1, +m[1])) - 1 : 0;
+  }
+  window.addEventListener("hashchange", () => { const i = fromHash(); if (i !== cur) go(i); });
+  go(fromHash());
+})();
+</script>
+</body>
+</html>
